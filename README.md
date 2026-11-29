@@ -1,8 +1,6 @@
-# Areniq
+<div align="center">
 
-A minimal full-stack application scaffold with a React and TypeScript frontend, a Go API, and Docker Compose.
-
-<img src="assets/court_icon_one_ball.svg" alt="Areniq" width="160" />
+<img src="assets/court_icon_one_ball.svg" alt="Areniq" width="140" />
 
 # Areniq
 
@@ -15,72 +13,27 @@ A minimal full-stack application scaffold with a React and TypeScript frontend, 
 ![Payments](https://img.shields.io/badge/payments-online-7DBE6F?style=flat-square&labelColor=1B4332)
 ![Notifications](https://img.shields.io/badge/notifications-Telegram-7DBE6F?style=flat-square&labelColor=1B4332)
 
+![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+
 [Описание](#-краткое-описание) •
 [Проблема](#-проблема) •
 [Решение](#-решение) •
 [Возможности](#-возможности) •
-[Как это работает](#-как-это-работает) •
+[Как это работает](#️-как-это-работает) •
+[Запуск](#-запуск) •
 [Монетизация](#-монетизация) •
-[Roadmap](#-roadmap)
+[Roadmap](#️-roadmap)
 
 </div>
-
-## Requirements
-
-- Node.js 20 or later
-- Go 1.24 or later
-- Docker with the Compose plugin (optional)
-
-## Run locally
-
-Start the API in one terminal:
-
-```sh
-cd backend
-go run .
-```
-
-Start the frontend in another terminal:
-
-```sh
-cd frontend
-npm install
-npm run dev
-```
-
-Open <http://localhost:5173>. The Vite development server proxies `/api` requests to the Go service at `http://localhost:8080`.
-
-## Run with Docker
-
-From the repository root:
-
-```sh
-docker compose up --build
-```
-
-Open <http://localhost:8080>. The frontend container serves the application and proxies API requests to the backend container. Stop the services with `Ctrl+C` or `docker compose down`.
-
-## API
-
-- `GET /api/health` returns `{"status":"ok"}`.
-
-Run the backend tests with `cd backend && go test ./...`.
-
-## Project layout
-
-```text
-backend/      Go HTTP API and tests
-frontend/     React + TypeScript application
-docker/       Nginx configuration for the frontend container
-compose.yaml  Local multi-container setup
-```
-<div align="center">
 
 ---
 
 ## 📌 Краткое описание
 
-Areniq это сервис аренды спортивных площадок. Игрок находит свободную площадку на карте, выбирает слот, оплачивает онлайн и получает QR для входа. Владелец управляет расписанием и ценами, а в дашборде видит загрузку, выручку и отмены.
+Areniq — сервис аренды спортивных площадок. Игрок находит свободную площадку на карте, выбирает слот, оплачивает онлайн и получает QR для входа. Владелец управляет расписанием и ценами, а в дашборде видит загрузку, выручку и отмены.
 
 Слоты обновляются в реальном времени, бронь защищена от двойной записи.
 
@@ -99,7 +52,7 @@ Areniq это сервис аренды спортивных площадок. �
 - нет реальной картины загрузки по часам
 - деньги теряются на пустых слотах и несвоевременной оплате
 
-Нет единого места, где можно сразу увидеть свободное время, оплатить и получить подтверждение.
+> Нет единого места, где можно сразу увидеть свободное время, оплатить и получить подтверждение.
 
 ## 💡 Решение
 
@@ -161,6 +114,64 @@ sequenceDiagram
 **Защита от двойных броней.** Пока игрок оплачивает, слот закреплён за ним и недоступен остальным. Если оплата не прошла, слот сам возвращается в свободные.
 
 **Очередь на слот.** Если слот занят, игрок встаёт в очередь. Когда слот освобождается, приходит уведомление в Telegram.
+
+## 🚀 Запуск
+
+### Требования
+
+- Node.js 20+
+- Go 1.24+
+- Docker с плагином Compose (необязательно)
+
+### Локально
+
+API в первом терминале:
+
+```sh
+cd backend
+go run .
+```
+
+Фронтенд во втором:
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+Открой <http://localhost:5173>. Dev-сервер Vite проксирует запросы `/api` на Go-сервис `http://localhost:8080`.
+
+### Через Docker
+
+Из корня репозитория:
+
+```sh
+docker compose up --build
+```
+
+Открой <http://localhost:8080>. Контейнер фронтенда отдаёт приложение и проксирует API на контейнер бэкенда. Остановка: `Ctrl+C` или `docker compose down`.
+
+### API
+
+| Метод | Путь          | Ответ              |
+| ----- | ------------- | ------------------ |
+| GET   | `/api/health` | `{"status":"ok"}`  |
+
+Тесты бэкенда:
+
+```sh
+cd backend && go test ./...
+```
+
+### Структура проекта
+
+```text
+backend/      Go HTTP API и тесты
+frontend/     React + TypeScript приложение
+docker/       Конфигурация Nginx для контейнера фронтенда
+compose.yaml  Локальный запуск нескольких контейнеров
+```
 
 ## 💼 Монетизация
 
