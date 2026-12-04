@@ -1,0 +1,71 @@
+:root {
+  --hockey-navy: #0d1923;
+  --hockey-deep: #19313f;
+  --hockey-blue: #236382;
+  --hockey-cyan: #77daf8;
+  --hockey-ice: #ecfaff;
+
+  color: var(--hockey-ice);
+  background: var(--hockey-navy);
+}
+
+.page { background: var(--hockey-navy); }
+
+.icon-button {
+  color: var(--hockey-ice);
+  border-color: #ecfaff40;
+  background: #19313fb3;
+  box-shadow: none;
+}
+
+.court__header h1 { text-shadow: 0 2px 6px var(--hockey-navy); }
+
+.booking {
+  margin-inline: 0;
+  color: var(--hockey-navy);
+  background: var(--hockey-ice);
+  border-color: #ffffffb3;
+  box-shadow: 0 -4px 24px #0d192359;
+}
+
+.booking__handle::before {
+  background: #b6d6e5;
+  box-shadow: none;
+}
+
+.date {
+  color: var(--hockey-ice);
+  background: var(--hockey-deep);
+}
+
+.date small { color: #d3ecf5; }
+
+.time { background: #dceff6; }
+
+.date[aria-pressed="true"],
+.time[aria-pressed="true"] {
+  color: var(--hockey-navy);
+  background: var(--hockey-cyan);
+  box-shadow: none;
+}
+
+.date[aria-pressed="true"] small { color: inherit; }
+
+.booking__submit {
+  min-height: max(44px, 13cqw);
+  margin-top: 3cqw;
+  color: var(--hockey-ice);
+  background: var(--hockey-navy);
+  box-shadow: 0 0.7cqw 1.8cqw #0d192330;
+}
+
+.booking__submit:hover:not(:disabled) { background: var(--hockey-blue); }
+
+@media (orientation: portrait) {
+  .court__photo {
+    height: 82%;
+    object-position: center 38%;
+  }
+
+  .court__header h1 { margin-top: 3cqw; }
+}
