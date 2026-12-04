@@ -9,6 +9,7 @@ export default defineConfig({
         main: "index.html",
         basketball: "test/basketball/index.html",
         football: "test/football/index.html",
+        hockey: "test/hockey/index.html",
         courtTemplate: "test/court-template/index.html",
       },
     },
