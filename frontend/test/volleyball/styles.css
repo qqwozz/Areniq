@@ -1,0 +1,78 @@
+:root {
+    --volleyball-background: #16344a;
+    --volleyball-ink: #142b3a;
+    --volleyball-sky: #73a5ca;
+    --volleyball-sand: #ffe9a9;
+    --volleyball-gold: #ffcb55;
+    --volleyball-orange: #ff933e;
+    color: #fff;
+    background: var(--volleyball-background);
+}
+
+.page {
+    background: var(--volleyball-background);
+}
+
+.icon-button {
+    color: #fff;
+    background: #16344a99;
+    border-color: #ffffff52;
+    box-shadow: none;
+}
+
+.court__header h1 {
+    text-shadow: 0 2px 6px var(--volleyball-background);
+}
+
+.booking {
+    margin-inline: 0;
+    color: var(--volleyball-ink);
+    background: var(--volleyball-sand);
+    border-color: #fff4d8;
+    box-shadow: 0 -3px 20px #142b3a33;
+}
+
+.booking__handle::before {
+    background: #c69e68;
+    box-shadow: none;
+}
+
+.date {
+    color: var(--volleyball-ink);
+    background: var(--volleyball-gold);
+}
+
+.time {
+    background: #fff3d4;
+}
+
+    .date[aria-pressed="true"],
+    .time[aria-pressed="true"] {
+        color: var(--volleyball-ink);
+        background: var(--volleyball-orange);
+        box-shadow: none;
+    }
+
+.booking__submit {
+    min-height: max(44px, 13cqw);
+    margin-top: 3cqw;
+    color: var(--volleyball-ink);
+    background: var(--volleyball-sky);
+    box-shadow: 0 0.7cqw 1.8cqw #142b3a26;
+}
+
+    .booking__submit:hover:not(:disabled) {
+        color: #fff;
+        background: #365f7a;
+    }
+
+@media (orientation: portrait) {
+    .court__photo {
+        height: 82%;
+        object-position: center top;
+    }
+
+    .court__header h1 {
+        margin-top: 3cqw;
+    }
+}
