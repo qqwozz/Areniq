@@ -9,7 +9,7 @@ import (
 
 func TestHealthEndpoint(t *testing.T) {
 	response := httptest.NewRecorder()
-	newHandler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/health", nil))
+	newHandler(nil).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/health", nil))
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)

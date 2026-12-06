@@ -125,12 +125,16 @@ sequenceDiagram
 
 ### Локально
 
-API в первом терминале:
+Для запуска Go API нужна база PostgreSQL. Из корня репозитория запусти только базу, затем API в PowerShell.
 
-```sh
+```powershell
+docker compose up -d --wait db
 cd backend
-go run .
+$env:DATABASE_URL = "postgres://areniq:areniq@127.0.0.1:5432/areniq?sslmode=disable"
+go run ./cmd
 ```
+
+Если PostgreSQL уже установлен, укажи свой `DATABASE_URL`. При старте API применяет миграции из `backend/internal/database/migrations`. Пользователю БД нужны права на создание таблиц и расширения `btree_gist`. Миграции сохраняют старые брони и их ID. Если у старой площадки уже были брони, для новых броней нужно заполнить график площадки и цену в базе.
 
 Фронтенд во втором:
 
@@ -150,13 +154,62 @@ npm run dev
 docker compose up --build
 ```
 
-Открой <http://localhost:8080>. Контейнер фронтенда отдаёт приложение и проксирует API на контейнер бэкенда. Остановка: `Ctrl+C` или `docker compose down`.
+Открой <http://localhost:8080>. Контейнер фронтенда отдаёт приложение и проксирует API на контейнер бэкенда. Данные PostgreSQL сохраняются в томе между перезапусками. Остановка: `Ctrl+C` или `docker compose down`.
 
 ### API
 
-| Метод | Путь          | Ответ              |
-| ----- | ------------- | ------------------ |
-| GET   | `/api/health` | `{"status":"ok"}`  |
+В примерах используется API через Docker на порту 8081. Те же маршруты доступны через Nginx на порту 8080.
+
+| Метод | Путь | Результат |
+| --- | --- | --- |
+| GET | `/api/health` | `200 OK`, статус API |
+| POST | `/api/users` | `201 Created`, профиль с ID. Повторный ник без учёта регистра возвращает `409 nick_taken` |
+| POST | `/api/courts` | `201 Created`, площадка с адресом, графиком, фото и ценой |
+| POST | `/api/court-owners` | `201 Created`, привязка существующего пользователя к площадке. Повторное назначение возвращает `409 court_already_has_owner` |
+| POST | `/api/bookings` | `201 Created`, бронь с пользователем, временем и зафиксированной ценой. Занятый слот возвращает `409 slot_taken` |
+| GET | `/api/bookings?courtId=…&from=…&to=…` | `200 OK`, список занятых интервалов без идентификаторов пользователей |
+
+Пример полного сценария в PowerShell.
+
+```powershell
+$api = 'http://127.0.0.1:8081/api'
+
+function New-Record($path, $body) {
+  $json = $body | ConvertTo-Json -Depth 6
+  Invoke-RestMethod -Method Post -Uri "$api/$path" `
+    -ContentType 'application/json; charset=utf-8' -Body $json
+}
+
+$suffix = [Guid]::NewGuid().ToString('N').Substring(0, 8)
+$user = New-Record 'users' @{ name = 'Анна'; nick = "anna-$suffix"; primarySport = 'basketball' }
+
+$moscow = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(3))
+$start = $moscow.AddDays(1).ToString('yyyy-MM-dd') + 'T09:00:00+03:00'
+$end = $moscow.AddDays(1).ToString('yyyy-MM-dd') + 'T10:00:00+03:00'
+$day = $moscow.AddDays(1).DayOfWeek.ToString().ToLowerInvariant()
+$hours = @{}
+$hours[$day] = @(@{ open = '09:00'; close = '22:00' })
+
+$court = New-Record 'courts' @{
+  id = "basketball-$suffix"
+  name = 'Баскетбольная площадка'
+  address = 'Москва, Примерная улица, 1'
+  timezone = 'Europe/Moscow'
+  openingHours = $hours
+  slotDurationMinutes = 60
+  photos = @()
+  pricePerSlotKopecks = 150000
+}
+
+New-Record 'court-owners' @{ courtId = $court.id; userId = $user.id }
+New-Record 'bookings' @{ courtId = $court.id; userId = $user.id; startsAt = $start; endsAt = $end }
+```
+
+Дни в `openingHours` задаются по-английски в нижнем регистре. Пропущенный день закрыт. Интервалы одного дня передаются в порядке открытия. Можно задать перерывы и использовать `24:00` как время закрытия. Одна бронь занимает ровно один слот. Начало должно совпадать с сеткой слотов от начала рабочего интервала. Цена передаётся в копейках, фотографии — массивом URL.
+
+Время в API передаётся в RFC 3339 со смещением или `Z`. В ответах оно приведено к UTC. В query-параметрах знак `+` в смещении нужно кодировать как `%2B`.
+
+В текущем API `userId` передаётся явно. Аутентификация и проверка прав администратора пока отсутствуют. Docker Compose публикует порты только на localhost.
 
 Тесты бэкенда:
 
@@ -167,7 +220,10 @@ cd backend && go test ./...
 ### Структура проекта
 
 ```text
-backend/      Go HTTP API и тесты
+backend/                    Go HTTP API и тесты
+backend/cmd/                Точка входа и HTTP-сервер
+backend/internal/           Пакеты пользователей, площадок, владельцев и броней
+backend/internal/database/  Миграции PostgreSQL
 frontend/     React + TypeScript приложение
 docker/       Конфигурация Nginx для контейнера фронтенда
 compose.yaml  Локальный запуск нескольких контейнеров
