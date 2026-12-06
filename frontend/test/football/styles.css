@@ -1,0 +1,40 @@
+:root {
+  color: #fff;
+  background: #14220a;
+}
+
+.page { background: #14220a; }
+
+.booking {
+  background: #f5f5f5;
+  color: #151515;
+  border-color: #fff;
+  box-shadow: 0 -3px 20px #0002;
+}
+
+.booking__handle::before { background: #bdbdbd; }
+
+.date { background: #1b1b1b; color: #fff; }
+.date small { color: #d3d3d3; }
+.date[aria-pressed="true"] { background: #78db20; color: #111; box-shadow: none; }
+.date[aria-pressed="true"] small { color: inherit; }
+
+.time { background: #eaeaea; }
+.time[aria-pressed="true"] { background: #34720f; color: #fff; }
+
+.booking__submit { background: #111; color: #fff; box-shadow: 0 0.7cqw 1.8cqw #0002; }
+
+@media (orientation: portrait) {
+  .court__header {
+    display: flex;
+    align-items: center;
+    gap: 3.5cqw;
+  }
+
+  .court__header h1 { margin: 0; }
+
+  .court__photo {
+    inset: -4vw 0 auto;
+    height: auto;
+  }
+}
