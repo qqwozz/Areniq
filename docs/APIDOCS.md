@@ -9,6 +9,7 @@
 | GET | `/api/health` | `200 OK` |
 | POST | `/api/users` | `201 Created` |
 | POST | `/api/courts` | `201 Created` |
+| GET | `/api/courts/{courtId}/slots` | `200 OK` |
 | POST | `/api/court-owners` | `201 Created` |
 | POST | `/api/bookings` | `201 Created` |
 | GET | `/api/bookings` | `200 OK` |
@@ -171,6 +172,48 @@ GET /api/bookings?courtId=basketball-center&from=2027-01-04T06:00:00Z&to=2027-01
 ```
 
 При неверном формате ID API возвращает `400 invalid_court_id`, при неверных границах — `400 invalid_search_interval`.
+
+## GET /api/courts/{courtId}/slots
+
+Возвращает расписание площадки на один день. `courtId` передаётся в пути,
+а обязательный параметр `date` — в формате `YYYY-MM-DD`.
+
+Дата считается в часовом поясе площадки. Время начала и конца слота
+возвращается в UTC, цена — в копейках.
+
+Пример запроса:
+
+```http
+GET /api/courts/tennis-center/slots?date=2026-12-14
+```
+
+Пример ответа `200 OK`:
+
+```json
+{
+  "courtId": "tennis-center",
+  "date": "2026-12-14",
+  "timezone": "Europe/Moscow",
+  "slots": [
+    {
+      "startsAt": "2026-12-14T06:00:00Z",
+      "endsAt": "2026-12-14T07:00:00Z",
+      "priceKopecks": 150000,
+      "available": true
+    }
+  ]
+}
+```
+
+`available: false` означает, что слот уже начался или пересекается
+с подтверждённой бронью. Если на выбранный день нет слотов,
+API возвращает `200 OK` с `"slots": []`.
+
+| Статус | Код | Причина |
+| --- | --- | --- |
+| 400 | `invalid_court_id` | Некорректный ID площадки |
+| 400 | `invalid_schedule_date` | Дата отсутствует или некорректна |
+| 404 | `court_not_found` | Площадка не найдена |
 
 ## Общие ошибки и доступ
 

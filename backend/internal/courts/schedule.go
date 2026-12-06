@@ -95,3 +95,68 @@ func (hours OpeningHours) ContainsSlot(zone string, duration int, start, end tim
 	}
 	return false, nil
 }
+
+type slotMinutes struct {
+	start int
+	end   int
+}
+
+func splitInterval(Interval openingInterval, duration int) []slotMinutes {
+	open, openOK := minuteOfDay(Interval.Open, false)
+	close, closeOK := minuteOfDay(Interval.Close, true)
+
+	if !openOK || !closeOK || open >= close || duration < 1 || duration > 1440 {
+		return nil
+	}
+
+	var slots []slotMinutes
+	for start := open; start+duration <= close; start += duration {
+		slots = append(slots, slotMinutes{
+			start: start,
+			end:   start + duration,
+		})
+	}
+
+	return slots
+}
+
+type Slot struct {
+	Start time.Time
+	End   time.Time
+}
+
+func (hours OpeningHours) SlotsForDate(date, zone string, duration int) ([]Slot, error) {
+	location, err := time.LoadLocation(zone)
+	if err != nil {
+		return nil, fmt.Errorf("load court timezone: %w", err)
+	}
+
+	day, err := time.ParseInLocation(time.DateOnly, date, location)
+	if err != nil {
+		return nil, fmt.Errorf("parse schedule date: %w", err)
+	}
+
+	weekday := weekdays[day.Weekday()]
+	slots := make([]Slot, 0)
+
+	for _, interval := range hours[weekday] {
+		for _, minutes := range splitInterval(interval, duration) {
+			start := time.Date(day.Year(), day.Month(), day.Day(), 0, minutes.start, 0, 0, location)
+			end := time.Date(day.Year(), day.Month(), day.Day(), 0, minutes.end, 0, 0, location)
+
+			if start.Hour()*60+start.Minute() != minutes.start {
+				continue
+			}
+
+			valid, err := hours.ContainsSlot(zone, duration, start, end)
+			if err != nil {
+				return nil, err
+			}
+			if valid {
+				slots = append(slots, Slot{Start: start, End: end})
+			}
+		}
+	}
+
+	return slots, nil
+}

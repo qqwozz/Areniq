@@ -42,3 +42,49 @@ func TestOpeningHoursContainsSlot(t *testing.T) {
 		})
 	}
 }
+
+func TestSplitInterval(t *testing.T) {
+	slots := splitInterval(openingInterval{Open: "09:00", Close: "12:30"}, 60)
+
+	if len(slots) != 3 {
+		t.Fatalf("получили %d слотов, ожидали 3", len(slots))
+	}
+
+	if slots[2].start != 660 || slots[2].end != 720 {
+		t.Fatalf("последний слот = %+v, ожидали 11:00–12:00", slots[2])
+	}
+}
+
+func TestSlotsForDate(t *testing.T) {
+	hours := OpeningHours{
+		"monday": {
+			{Open: "09:00", Close: "11:30"},
+			{Open: "13:15", Close: "14:15"},
+		},
+	}
+
+	slots, err := hours.SlotsForDate("2026-12-07", "Europe/Moscow", 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"09:00–10:00", "10:00–11:00", "13:15–14:15"}
+	if len(slots) != len(want) {
+		t.Fatalf("получили %d слотов, ожидали %d", len(slots), len(want))
+	}
+
+	for i, slot := range slots {
+		got := slot.Start.Format("15:04") + "–" + slot.End.Format("15:04")
+		if got != want[i] {
+			t.Errorf("слот %d: получили %s, ожидали %s", i+1, got, want[i])
+		}
+	}
+
+	closedDaySlots, err := hours.SlotsForDate("2026-12-08", "Europe/Moscow", 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(closedDaySlots) != 0 {
+		t.Errorf("в закрытый день получили %d слотов, ожидали 0", len(closedDaySlots))
+	}
+}
