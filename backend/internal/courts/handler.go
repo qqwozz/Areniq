@@ -67,6 +67,9 @@ func Register(mux *http.ServeMux, db *sql.DB) {
 			httpapi.JSON(w, http.StatusCreated, input)
 		}
 	})
+	mux.HandleFunc("GET /api/courts/{courtId}/slots", func(w http.ResponseWriter, r *http.Request) {
+		listSlots(w, r, db)
+	})
 }
 
 func (input court) valid() bool {
@@ -89,4 +92,121 @@ func (input court) valid() bool {
 		}
 	}
 	return true
+}
+
+type scheduleSlotResponse struct {
+	StartsAt     time.Time `json:"startsAt"`
+	EndsAt       time.Time `json:"endsAt"`
+	PriceKopecks int32     `json:"priceKopecks"`
+	Available    bool      `json:"available"`
+}
+
+func listSlots(w http.ResponseWriter, r *http.Request, db *sql.DB) {
+	courtID := r.PathValue("courtId")
+	if !ValidID(courtID) {
+		httpapi.Error(w, http.StatusBadRequest, "invalid_court_id")
+		return
+	}
+
+	date := r.URL.Query().Get("date")
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
+		httpapi.Error(w, http.StatusBadRequest, "invalid_schedule_date")
+		return
+	}
+
+	ctx, cancel := httpapi.DBContext(r)
+	defer cancel()
+
+	var zone string
+	var rawHours []byte
+	var duration int
+	var price int32
+
+	err := db.QueryRowContext(ctx, `
+        SELECT timezone, opening_hours, slot_duration_minutes, price_per_slot_kopecks
+        FROM courts
+        WHERE id = $1
+    `, courtID).Scan(&zone, &rawHours, &duration, &price)
+
+	if err == sql.ErrNoRows {
+		httpapi.Error(w, http.StatusNotFound, "court_not_found")
+		return
+	}
+	if err != nil {
+		httpapi.DatabaseError(w, err)
+		return
+	}
+
+	var hours OpeningHours
+	if err := json.Unmarshal(rawHours, &hours); err != nil {
+		httpapi.DatabaseError(w, err)
+		return
+	}
+
+	slots, err := hours.SlotsForDate(date, zone, duration)
+	if err != nil {
+		httpapi.DatabaseError(w, err)
+		return
+	}
+
+	var bookings []Slot
+
+	if len(slots) > 0 {
+		rows, err := db.QueryContext(ctx, `
+			SELECT starts_at, ends_at
+			FROM bookings
+			WHERE court_id = $1
+			AND status = 'confirmed'
+			AND starts_at < $3
+			AND ends_at > $2
+		`, courtID, slots[0].Start, slots[len(slots)-1].End)
+		if err != nil {
+			httpapi.DatabaseError(w, err)
+			return
+		}
+		defer rows.Close()
+
+		for rows.Next() {
+			var booking Slot
+			if err := rows.Scan(&booking.Start, &booking.End); err != nil {
+				httpapi.DatabaseError(w, err)
+				return
+			}
+			bookings = append(bookings, booking)
+		}
+		if err := rows.Err(); err != nil {
+			httpapi.DatabaseError(w, err)
+			return
+		}
+	}
+
+	responseSlots := make([]scheduleSlotResponse, 0, len(slots))
+	now := time.Now()
+
+	for _, slot := range slots {
+		available := slot.Start.After(now)
+
+		for _, booking := range bookings {
+			if slot.Start.Before(booking.End) && booking.Start.Before(slot.End) {
+				available = false
+				break
+			}
+		}
+
+		responseSlots = append(responseSlots, scheduleSlotResponse{
+			StartsAt:     slot.Start.UTC(),
+			EndsAt:       slot.End.UTC(),
+			PriceKopecks: price,
+			Available:    available,
+		})
+	}
+
+	httpapi.JSON(w, http.StatusOK, struct {
+		CourtID  string                 `json:"courtId"`
+		Date     string                 `json:"date"`
+		Timezone string                 `json:"timezone"`
+		Slots    []scheduleSlotResponse `json:"slots"`
+	}{
+		CourtID: courtID, Date: date, Timezone: zone, Slots: responseSlots,
+	})
 }
