@@ -20,7 +20,7 @@
     box-shadow: none;
 }
 
-.court__header h1 {
+.court__header :is(h1, h2) {
     text-shadow: 0 2px 6px var(--volleyball-background);
 }
 
@@ -67,12 +67,7 @@
     }
 
 @media (orientation: portrait) {
-    .court__photo {
-        height: 82%;
-        object-position: center top;
-    }
-
-    .court__header h1 {
+    .court__header :is(h1, h2) {
         margin-top: 3cqw;
     }
 }

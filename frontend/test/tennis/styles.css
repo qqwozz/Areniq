@@ -32,9 +32,5 @@
 .booking__submit { background: #3a2116; }
 
 @media (orientation: portrait) {
-  .court__header h1 { margin-top: 2cqw; }
-
-  .court__photo {
-    height: auto;
-  }
+  .court__header :is(h1, h2) { margin-top: 2cqw; }
 }

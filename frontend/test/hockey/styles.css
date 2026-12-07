@@ -18,7 +18,7 @@
   box-shadow: none;
 }
 
-.court__header h1 { text-shadow: 0 2px 6px var(--hockey-navy); }
+.court__header :is(h1, h2) { text-shadow: 0 2px 6px var(--hockey-navy); }
 
 .booking {
   margin-inline: 0;
@@ -62,11 +62,6 @@
 .booking__submit:hover:not(:disabled) { background: var(--hockey-blue); }
 
 @media (orientation: portrait) {
-  .court__photo {
-    height: 82%;
-    object-position: center 38%;
-  }
-
-  .court__header h1 { margin-top: 3cqw; }
+  .court__header :is(h1, h2) { margin-top: 3cqw; }
 }
 

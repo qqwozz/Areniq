@@ -31,10 +31,5 @@
     gap: 3.5cqw;
   }
 
-  .court__header h1 { margin: 0; }
-
-  .court__photo {
-    inset: -4vw 0 auto;
-    height: auto;
-  }
+  .court__header :is(h1, h2) { margin: 0; }
 }

@@ -1,6 +1,8 @@
+import { CourtPhoto } from "../../src/CourtPhoto";
+import { venues } from "../../src/venues";
+import type { Venue } from "../../src/venues";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
-import "./styles.css";
 
 export type CourtBookingConfig = {
   title: string;
@@ -27,8 +29,19 @@ function Icon({ name }: { name: keyof typeof iconPaths }) {
   );
 }
 
-export function CourtBooking({ court }: { court: CourtBookingConfig }) {
+export function CourtBooking({ court, selectedVenue, onBack }: {
+  court: CourtBookingConfig;
+  selectedVenue?: Venue;
+  onBack?: () => void;
+}) {
   const { dates, times } = court;
+  const venueId = new URLSearchParams(window.location.search).get("venue");
+  const sport = selectedVenue?.sport ?? window.location.pathname.split("/")[2];
+  const venue = selectedVenue ?? venues.find((item) => item.id === venueId && item.sport === sport);
+  const backHref = court.backHref ?? "/";
+  const Surface = selectedVenue ? "article" : "main";
+  const Heading = selectedVenue ? "h2" : "h1";
+
   const titleId = useId();
   const contentId = useId();
   const timeLabelId = useId();
@@ -86,17 +99,23 @@ export function CourtBooking({ court }: { court: CourtBookingConfig }) {
   }
 
   return (
-    <main className="page" aria-labelledby={titleId}>
-      <picture>
-        <source media="(min-width: 1000px) and (min-aspect-ratio: 4/3)" srcSet={court.desktopImage} />
-        <img className="court__photo" src={court.mobileImage} alt="" draggable={false} />
-      </picture>
+    <Surface className="page" aria-labelledby={titleId}>
+      <CourtPhoto desktopImage={court.desktopImage} mobileImage={court.mobileImage} sport={sport} />
       <div className="screen" data-dragging={dragOffset !== null} style={sheetStyle}>
         <header className="court__header">
-          <a className="icon-button" href={court.backHref ?? "/"} aria-label="Назад">
-            <Icon name="back" />
-          </a>
-          <h1 id={titleId}>{court.title}</h1>
+          {onBack ? (
+            <button type="button" className="icon-button" onClick={onBack} aria-label="Назад к карте">
+              <Icon name="back" />
+            </button>
+          ) : (
+            <a className="icon-button" href={backHref} aria-label="Назад">
+              <Icon name="back" />
+            </a>
+          )}
+          <div className="court__heading">
+            <Heading id={titleId}>{venue?.name ?? court.title}</Heading>
+            {venue && <p>{venue.address}</p>}
+          </div>
         </header>
 
         <section className="booking" aria-label="Бронирование площадки">
@@ -136,11 +155,11 @@ export function CourtBooking({ court }: { court: CourtBookingConfig }) {
               Забронировать
             </button>
             <p className="booking__status" role="status">
-              {confirmed && `Выбрано ${date} в ${time}. Тестовое бронирование.`}
+              {confirmed ? `Выбрано ${date} в ${time}. Тестовое бронирование.` : venue && "Демонстрационное бронирование"}
             </p>
           </div>
         </section>
       </div>
-    </main>
+    </Surface>
   );
 }
