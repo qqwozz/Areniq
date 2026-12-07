@@ -24,6 +24,7 @@ type court struct {
 }
 
 func Register(mux *http.ServeMux, db *sql.DB) {
+	mux.HandleFunc("GET /api/venues", listVenues(db))
 	mux.HandleFunc("POST /api/courts", func(w http.ResponseWriter, r *http.Request) {
 		var input court
 		if !httpapi.Decode(w, r, &input) {

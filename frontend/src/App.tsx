@@ -4,18 +4,20 @@ import type { CourtMapHandle } from "./CourtMap";
 import { CourtScene } from "./CourtScene";
 import type { CourtPreview } from "./CourtScene";
 import { sports } from "./courts";
-import { city, districts, venuePage, venues } from "./venues";
-import type { District, Sport, Venue } from "./venues";
+import { cities, cityFromLocation, districts, venuePage } from "./venues";
+import type { CityId, District, Sport, Venue } from "./venues";
+import { useCityVenues } from "./useCityVenues";
 import { Icon } from "./icons";
 
 const sportOptions = Object.keys(sports) as Sport[];
-const districtOptions = Object.keys(districts) as District[];
 
-function CourtCard({ court, saved, onToggle }: { court: Venue; saved: boolean; onToggle: () => void }) {
+function CourtCard({ court, city, saved, onToggle }: {
+  court: Venue; city: CityId; saved: boolean; onToggle: () => void;
+}) {
   const sport = sports[court.sport];
   return (
     <li className="court-item">
-      <a className="court-card" href={venuePage(court)}>
+      <a className="court-card" href={venuePage(court, city)}>
         <img src={sport.image} alt="" decoding="async" loading="lazy" />
         <div className="court-card__details">
           <span className="court-card__sport">{sport.label}</span>
@@ -37,6 +39,9 @@ function App() {
   }, []);
   const clearScene = useCallback(() => setScene(null), []);
 
+  const [cityId, setCityId] = useState(cityFromLocation);
+  const city = cities[cityId];
+  const { venues, loading, failed } = useCityVenues(cityId);
   const [district, setDistrict] = useState<District | "all">("all");
   const [sport, setSport] = useState<Sport | "all">("all");
   const [query, setQuery] = useState("");
@@ -56,6 +61,18 @@ function App() {
     try { localStorage.setItem("areniq-favorites", JSON.stringify(next)); } catch { /* Storage may be disabled. */ }
   }
 
+  function changeCity(next: CityId) {
+    setCityId(next);
+    setDistrict("all");
+    setQuery("");
+    setSport("all");
+    setMobileMenu(null);
+    const url = new URL(location.href);
+    if (next === "moscow") url.searchParams.set("city", next);
+    else url.searchParams.delete("city");
+    history.replaceState(null, "", url);
+  }
+
   const favoriteFilter = view === "favorites" ? favorites : null;
   const courts = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("ru");
@@ -65,7 +82,7 @@ function App() {
       (sport === "all" || court.sport === sport) &&
       `${court.name} ${court.address} ${districts[court.district]} ${city.name} ${sports[court.sport].label}`.toLocaleLowerCase("ru").includes(term),
     );
-  }, [district, sport, query, favoriteFilter]);
+  }, [venues, city.name, district, sport, query, favoriteFilter]);
 
   const search = (mobile = false) => (
     <label className="search">
@@ -99,29 +116,45 @@ function App() {
       <header className="site-header">
         <div className="site-header__inner">
           <a className="brand" href="/" aria-label="Areniq — главная"><span><Icon name="logo" /></span>Areniq</a>
-          <div className="city-switcher" role="group" aria-label="Районы Ярославля">
-            <button type="button" className="city" aria-pressed={district === "all"} onClick={() => setDistrict("all")}>
-              <Icon name="location" />{city.name}
-            </button>
-            {districtOptions.map((option) => (
-              <button type="button" key={option} className="city"
-                aria-pressed={district === option} onClick={() => setDistrict(option)}>{districts[option]}</button>
-            ))}
+          <div className="city-switcher">
+            <div className="city-switcher__group" role="group" aria-label="Город">
+              <button type="button" className="city" aria-pressed={cityId === "yaroslavl"} onClick={() => changeCity("yaroslavl")}>
+                <Icon name="location" />Ярославль
+              </button>
+              <button type="button" className="city" aria-pressed={cityId === "moscow"} onClick={() => changeCity("moscow")}>
+                <Icon name="location" />Москва
+              </button>
+            </div>
+            {cityId === "moscow" ? (
+              <select className="city city-district-select" aria-label="Район Москвы" value={district}
+                onChange={(event) => setDistrict(event.target.value as District | "all")}>
+                <option value="all">Все районы</option>
+                {cities.moscow.districts.map((option) => <option key={option} value={option}>{districts[option]}</option>)}
+              </select>
+            ) : (
+              <div className="city-switcher__group" role="group" aria-label="Районы">
+                <button type="button" className="city" aria-pressed={district === "all"} onClick={() => setDistrict("all")}>Все районы</button>
+                {cities.yaroslavl.districts.map((option) => (
+                  <button type="button" key={option} className="city"
+                    aria-pressed={district === option} onClick={() => setDistrict(option)}>{districts[option]}</button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </header>
       <main className="page-shell" data-view={view}>
         <div className="intro">
           <div>
-            <h1>Площадки Ярославля</h1>
+            <h1>{city.heading}</h1>
             <p>Выберите площадку на карте или в списке.</p>
           </div>
           {search()}
         </div>
         <div className="desktop-filters">{filters()}</div>
 
-        <div className="explore">
-          <CourtMap ref={mapActions} courts={courts} onCourtReady={handleCourtReady}>
+        <div className="explore" data-city={cityId}>
+          <CourtMap ref={mapActions} city={city} cityVenues={venues} courts={courts} onCourtReady={handleCourtReady}>
             <div className="mobile-map-tools">
               <div className="mobile-map-tools__bar">
                 <button className="map-filter" type="button" aria-expanded={mobileMenu === "sports"}
@@ -152,8 +185,12 @@ function App() {
               <span className="court-list__count" aria-live="polite" aria-label={`Найдено площадок: ${courts.length}`}>{courts.length}</span>
             </div>
             {courts.length ? (
-              <ul>{courts.map((court) => <CourtCard key={court.id} court={court}
+              <ul>{courts.map((court) => <CourtCard key={court.id} court={court} city={cityId}
                 saved={favorites.includes(court.id)} onToggle={() => toggleFavorite(court)} />)}</ul>
+            ) : loading || failed ? (
+              <div className="empty" role="status">
+                <p>{loading ? "Загружаем площадки…" : "Не удалось загрузить площадки Москвы"}</p>
+              </div>
             ) : (
               <div className="empty">
                 <p>{view === "favorites" ? "Нет избранных площадок по выбранным фильтрам" : "Площадки не найдены"}</p>

@@ -260,17 +260,29 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
 
 .court-pin {
   --pin-color: #bd582a;
+  --pin-surface: #fffaf3;
+}
+
+.court-map .leaflet-marker-icon.court-pin { pointer-events: none; }
+
+.court-pin__badge {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
   border: 3px solid #fff;
   border-radius: 50%;
   color: #2d2c22;
-  background: #fffaf3;
-  box-shadow: 0 3px 13px #28323351;
+  background: var(--pin-surface);
+  box-shadow: 0 2px 6px #28323340;
   cursor: pointer;
+  pointer-events: auto;
+  transform: scale(var(--court-pin-scale, 1));
+  transform-origin: 50% 46px;
+  transition: transform .16s ease-out;
 }
 
-.court-pin::after {
+.court-pin__badge::after {
   content: "";
   position: absolute;
   z-index: -1;
@@ -281,15 +293,15 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   transform: rotate(45deg);
   border-radius: 2px;
   background: #fff;
-  box-shadow: 3px 3px 4px #28323321;
 }
 
-.court-pin span { display: block; font-size: 25px; line-height: 1; }
-.court-pin:hover, .court-pin:focus-visible { border-color: var(--pin-color); }
-.court-pin--football { --pin-color: #486f45; background: #eef5eb; }
-.court-pin--volleyball { --pin-color: #b88e3c; background: #fbf1db; }
-.court-pin--tennis { --pin-color: #758520; background: #f2f5df; }
-.court-pin--hockey { --pin-color: #4a708d; background: #eaf3f9; }
+.court-pin__badge > span { display: block; font-size: 25px; line-height: 1; }
+.court-pin:hover .court-pin__badge,
+.court-pin:focus-visible .court-pin__badge { border-color: var(--pin-color); }
+.court-pin--football { --pin-color: #486f45; --pin-surface: #eef5eb; }
+.court-pin--volleyball { --pin-color: #b88e3c; --pin-surface: #fbf1db; }
+.court-pin--tennis { --pin-color: #758520; --pin-surface: #f2f5df; }
+.court-pin--hockey { --pin-color: #4a708d; --pin-surface: #eaf3f9; }
 
 .court-list {
   display: flex;
@@ -336,6 +348,11 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+@media (min-width: 721px) {
+  .explore[data-city="moscow"] .court-list { max-height: clamp(510px, 62vh, 680px); }
+  .explore[data-city="moscow"] .court-list ul { overflow-y: auto; }
 }
 
 .court-card {
@@ -399,10 +416,12 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   .court-card { grid-template-columns: 62px minmax(0, 1fr) 24px; gap: 8px; }
 }
 
-.city-switcher { display: flex; align-items: center; gap: 7px; }
+.city-switcher { display: flex; align-items: center; gap: 14px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.city-switcher__group { display: flex; flex: none; align-items: center; gap: 7px; }
+.city-district-select { min-width: 0; max-width: 190px; text-overflow: ellipsis; cursor: pointer; }
 .city[aria-pressed="true"] { color: #fff; background: #282724; border-color: #282724; }
 .city[aria-pressed="true"] svg { color: #fff; }
-.court-pin span, .sport-filters button span {
+.court-pin__badge > span, .sport-filters button span {
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }
 .mobile-map-tools, .mobile-nav, .court-list__all { display: none; }
@@ -428,6 +447,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
 
 .court-map .court-pin { transition: opacity .42s ease; }
 .court-map .court-pin--hidden { opacity: 0 !important; pointer-events: none; }
+.court-pin--hidden .court-pin__badge { pointer-events: none; }
 .court-map .court-diagram { transition: opacity .42s ease; }
 
 .map-court-details {
@@ -479,7 +499,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   .city-switcher {
     width: 100%;
     overflow-x: auto;
-    gap: 7px;
+    gap: 12px;
     scrollbar-width: none;
     padding: 3px;
   }
@@ -493,6 +513,11 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     font-size: 13px;
   }
   .city svg { width: 14px; height: 14px; }
+  .city-district-select {
+    flex: 1 1 0;
+    max-width: 100%;
+    padding-inline: 8px;
+  }
 
   .page-shell { width: 100%; padding: 0 0 calc(82px + env(safe-area-inset-bottom)); }
   .intro, .desktop-filters { display: none; }
@@ -690,7 +715,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .court-map .court-pin, .court-map .court-diagram { transition: none; }
+  .court-map .court-pin, .court-pin__badge, .court-map .court-diagram { transition: none; }
 }
 
 .court-scene {

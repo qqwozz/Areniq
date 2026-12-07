@@ -1,7 +1,5 @@
-import { city } from "../../src/venues";
-
 const dateParts = new Intl.DateTimeFormat("en", {
-  timeZone: city.timezone,
+  timeZone: "Europe/Moscow",
   year: "numeric",
   month: "numeric",
   day: "numeric",

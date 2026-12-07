@@ -1,6 +1,7 @@
 import { CourtPhoto } from "../../src/CourtPhoto";
-import { venues } from "../../src/venues";
+import { cityFromLocation } from "../../src/venues";
 import type { Venue } from "../../src/venues";
+import { useCityVenues } from "../../src/useCityVenues";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
 
@@ -37,8 +38,10 @@ export function CourtBooking({ court, selectedVenue, onBack }: {
   const { dates, times } = court;
   const venueId = new URLSearchParams(window.location.search).get("venue");
   const sport = selectedVenue?.sport ?? window.location.pathname.split("/")[2];
+  const city = cityFromLocation();
+  const { venues } = useCityVenues(city, Boolean(venueId && !selectedVenue));
   const venue = selectedVenue ?? venues.find((item) => item.id === venueId && item.sport === sport);
-  const backHref = court.backHref ?? "/";
+  const backHref = city === "moscow" && venueId ? "/?city=moscow" : court.backHref ?? "/";
   const Surface = selectedVenue ? "article" : "main";
   const Heading = selectedVenue ? "h2" : "h1";
 
