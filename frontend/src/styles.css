@@ -1,7 +1,5 @@
-@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap");
-
 :root {
-  font-family: Manrope, system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif;
   color: #24231f;
   background: #f7f6f2;
   font-synthesis: none;
@@ -24,6 +22,8 @@ button { cursor: pointer; color: inherit; }
 svg { inline-size: 20px; block-size: 20px; flex: none; }
 
 .site-header {
+  position: relative;
+  z-index: 20;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -39,6 +39,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 20px;
 }
 
 .brand {
@@ -74,7 +75,6 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   background: #fff;
 }
 
-.city svg { width: 16px; height: 16px; color: var(--accent); }
 .page-shell { padding-block: 35px 36px; }
 
 .intro {
@@ -177,14 +177,11 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
 }
 
 .map-panel {
-  position: relative;
   min-height: clamp(510px, 62vh, 680px);
   isolation: isolate;
 }
 
 .court-map {
-  position: absolute;
-  inset: 0;
   background: #eceee8;
   font-family: inherit;
 }
@@ -399,13 +396,111 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   .court-card { grid-template-columns: 62px minmax(0, 1fr) 24px; gap: 8px; }
 }
 
-.city-switcher { display: flex; align-items: center; gap: 7px; }
-.city[aria-pressed="true"] { color: #fff; background: #282724; border-color: #282724; }
-.city[aria-pressed="true"] svg { color: #fff; }
-.court-pin span, .sport-filters button span {
-  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+.location-tools {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
 }
-.mobile-map-tools, .mobile-nav, .court-list__all { display: none; }
+
+.city-picker {
+  position: relative;
+  flex: none;
+}
+
+.city-picker__trigger {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid #e4d8cc;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.city-picker__trigger[aria-expanded="true"],
+.city-picker__trigger:active { background: var(--accent-soft); }
+.city-picker__trigger > span { min-width: 0; overflow-wrap: anywhere; text-align: start; }
+.city-picker__trigger svg { width: 16px; height: 16px; }
+.city-picker__trigger svg:first-child { color: #a84220; }
+.city-picker__trigger svg:last-child { color: var(--muted); }
+.city-picker__trigger[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+
+.city-picker__menu {
+  position: absolute;
+  inset: calc(100% + 6px) auto auto 0;
+  width: min(16rem, calc(100vw - 32px));
+  max-height: min(19rem, max(7rem, calc(100dvh - 94px)));
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid #e8dfd5;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 10px 28px #34291e24, 0 2px 6px #34291e12;
+  transform-origin: top left;
+  animation: city-menu-in .14s cubic-bezier(.2, .75, .3, 1);
+}
+
+.city-picker__menu button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  text-align: start;
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.city-picker__menu button[aria-checked="true"] {
+  background: var(--accent-soft);
+  color: #923a19;
+  font-weight: 700;
+}
+.city-picker__menu button:active { background: #f0e2d6; }
+.city-picker__menu button:focus-visible { outline-offset: -2px; }
+.city-picker__menu svg { width: 18px; height: 18px; }
+
+@media (hover: hover) {
+  .city-picker__trigger:hover { border-color: #ba9c87; }
+  .city-picker__menu button:not([aria-checked="true"]):hover { background: #f5efe8; }
+}
+
+@keyframes city-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+.map-empty { display: none; }
+.district-switcher {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.district-switcher .city { flex: none; white-space: nowrap; }
+.city[aria-pressed="true"] { color: #923a19; background: var(--accent-soft); border-color: #f0d7c8; }
+.sport-emoji {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-variant-emoji: emoji;
+}
+.mobile-map-tools, .mobile-nav, .court-list__all, .list-tools { display: none; }
 .court-item { position: relative; }
 .court-favorite {
   position: absolute;
@@ -426,9 +521,9 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
 .court-card__address { display: inline-flex; gap: 3px; align-items: flex-start; }
 .court-card__address svg { width: 12px; height: 12px; }
 
-.court-map .court-pin { transition: opacity .42s ease; }
+.court-map .court-pin { transition: opacity .18s ease; }
 .court-map .court-pin--hidden { opacity: 0 !important; pointer-events: none; }
-.court-map .court-diagram { transition: opacity .42s ease; }
+.court-map .court-diagram { transition: opacity .18s ease; }
 
 .map-court-details {
   position: absolute;
@@ -476,12 +571,14 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     padding: calc(12px + env(safe-area-inset-top)) 12px 12px;
   }
   .brand { display: none; }
-  .city-switcher {
+  .location-tools {
     width: 100%;
-    overflow-x: auto;
     gap: 7px;
-    scrollbar-width: none;
-    padding: 3px;
+  }
+  .city-picker { max-width: 64%; }
+  .district-switcher {
+    margin-inline-end: -12px;
+    padding-inline-end: 12px;
   }
   .city {
     flex: none;
@@ -491,11 +588,19 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     box-shadow: 0 3px 12px #29222114;
     font-weight: 700;
     font-size: 13px;
+    min-height: 44px;
   }
-  .city svg { width: 14px; height: 14px; }
 
   .page-shell { width: 100%; padding: 0 0 calc(82px + env(safe-area-inset-bottom)); }
-  .intro, .desktop-filters { display: none; }
+  .intro { display: block; margin: 0; }
+  .intro h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .intro p, .intro .search, .desktop-filters { display: none; }
   .explore { display: block; }
   .map-panel {
     min-height: clamp(370px, 61svh, 660px);
@@ -509,10 +614,16 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     opacity: .88;
   }
   .court-map .leaflet-control-attribution { margin-bottom: 27px; }
-  .map-feedback { top: 55px; left: 12px; }
+  .map-feedback {
+    top: auto;
+    left: 12px;
+    bottom: 52px;
+    max-width: calc(100% - 78px);
+    margin: 0;
+  }
   .map-actions { right: 14px; bottom: 50px; }
   .map-court-details { left: 12px; bottom: 52px; }
-  .map-actions button { width: 39px; height: 39px; }
+  .map-actions button { width: 44px; height: 44px; }
   .map-zoom, .map-actions > button { border-radius: 22px; }
 
   .mobile-map-tools {
@@ -531,7 +642,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 43px;
+    min-height: 44px;
     padding: 0 13px;
     border: 0;
     border-radius: 24px;
@@ -541,15 +652,18 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     font-weight: 800;
   }
   .map-filter svg:last-child { width: 16px; height: 16px; }
-  .map-search { width: 43px; padding: 0; }
+  .map-search { width: 44px; padding: 0; }
   .mobile-map-tools .search {
     margin-top: 9px;
     width: 100%;
-    height: 43px;
+    height: 44px;
     border: 0;
     background: #fff;
     box-shadow: 0 3px 14px #332e2826;
   }
+  .search input { font-size: 16px; }
+  .search { padding-inline-end: 0; }
+  .search button { min-width: 44px; min-height: 44px; }
   .mobile-map-tools .sport-filters {
     display: grid;
     gap: 3px;
@@ -563,7 +677,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   }
   .mobile-map-tools .sport-filters button {
     justify-content: start;
-    min-height: 35px;
+    min-height: 44px;
     border: 0;
   }
 
@@ -577,15 +691,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     border-radius: 24px 24px 0 0;
     box-shadow: 0 -7px 22px #35312d18;
   }
-  .court-list::before {
-    content: "";
-    width: 35px;
-    height: 4px;
-    margin: 0 auto 10px;
-    border-radius: 10px;
-    background: #ccc7c8;
-  }
-  .court-list__header { padding: 0 0 11px 2px; }
+  .court-list__header { padding: 2px 0 8px 2px; }
   .court-list__header h2 { font-size: 21px; }
   .court-list__header p { display: none; }
   .court-list__count { min-width: 26px; min-height: 25px; }
@@ -596,7 +702,9 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     gap: 4px;
     background: transparent;
     border: 0;
-    padding: 4px 2px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 5px;
     color: #5b5652;
     font-size: 13px;
     font-weight: 700;
@@ -615,6 +723,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     scrollbar-width: none;
   }
   .court-list li { scroll-snap-align: start; }
+  .court-card:focus-visible { outline-offset: -3px; }
   .court-card {
     display: flex;
     flex-direction: column;
@@ -635,10 +744,12 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     top: 4px;
     bottom: auto;
     right: 5px;
+    width: 44px;
+    height: 44px;
     color: #fff;
-    background: #29242132;
-    filter: drop-shadow(0 1px 2px #241d197c);
+    background: #292421a6;
   }
+  .court-favorite:focus-visible { outline-offset: -3px; outline-color: #fff; }
   .court-favorite[aria-pressed="true"] { color: #ffcbac; }
 
   .mobile-nav {
@@ -673,16 +784,38 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   .mobile-nav button[aria-pressed="true"] { background: var(--accent-soft); color: #a74b29; }
   .page-shell[data-view="map"] .map-panel { min-height: calc(100svh - 126px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   .page-shell[data-view="map"] .court-list { display: none; }
+  .map-empty {
+    position: absolute;
+    z-index: 500;
+    inset: 49% auto auto 50%;
+    display: block;
+    width: min(228px, calc(100% - 48px));
+    padding: 14px;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 5px 18px #50473c24;
+  }
+  .map-empty p { margin: 0 0 8px; }
+  .empty button { min-height: 44px; }
   .page-shell[data-view="map"] .leaflet-control-attribution { margin-bottom: 0; }
   .page-shell[data-view="map"] .map-actions { bottom: 29px; }
   .page-shell[data-view="map"] .map-court-details { bottom: 29px; }
+  .page-shell[data-view="map"] .map-feedback { bottom: 29px; }
   .page-shell:is([data-view="favorites"], [data-view="list"]) .map-panel { display: none; }
+  .list-tools {
+    display: grid;
+    gap: 7px;
+    padding: 2px 14px 0;
+  }
+  .list-tools .search { width: 100%; }
+  .list-tools .sport-filters { margin-bottom: 0; }
   .page-shell:is([data-view="favorites"], [data-view="list"]) .court-list {
     margin-top: 0;
     border-radius: 0;
     box-shadow: none;
   }
-  .page-shell:is([data-view="favorites"], [data-view="list"]) .court-list::before { display: none; }
   .page-shell:is([data-view="favorites"], [data-view="list"]) .court-list ul {
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -690,13 +823,14 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .city-picker__menu { animation: none; }
   .court-map .court-pin, .court-map .court-diagram { transition: none; }
 }
 
 .court-scene {
-  --court-easing: cubic-bezier(.35, .02, .22, 1);
-  --half-width: calc(var(--court-tile-width) / 2);
-  --half-height: calc(var(--court-tile-height) / 2);
+  --court-easing: cubic-bezier(.22, .72, .24, 1);
+  --half-width: min(calc(var(--court-tile-width) / 2), 46vw);
+  --half-height: min(calc(var(--court-tile-height) / 2), 46vh);
   --preview-x: clamp(var(--half-width), var(--court-origin-x), calc(100% - var(--half-width)));
   --preview-y: clamp(var(--half-height), var(--court-origin-y), calc(100% - var(--half-height)));
   position: fixed;
@@ -716,7 +850,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
 
 .court-scene[data-visible="true"] { opacity: 1; }
 .court-scene[data-expanded="true"] { clip-path: inset(0 round 0); }
-.court-scene[data-closing="true"] { opacity: 0; transition-delay: 0s, .30s; }
+.court-scene[data-closing="true"] { opacity: 0; transition-delay: 0s, .19s; }
 
 @media (prefers-reduced-motion: reduce) {
   .court-scene { transition: none; }

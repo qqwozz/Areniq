@@ -1,5 +1,5 @@
 import { CourtPhoto } from "../../src/CourtPhoto";
-import { venues } from "../../src/venues";
+import { cityPage, defaultCity, venues } from "../../src/venues";
 import type { Venue } from "../../src/venues";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
@@ -38,12 +38,13 @@ export function CourtBooking({ court, selectedVenue, onBack }: {
   const venueId = new URLSearchParams(window.location.search).get("venue");
   const sport = selectedVenue?.sport ?? window.location.pathname.split("/")[2];
   const venue = selectedVenue ?? venues.find((item) => item.id === venueId && item.sport === sport);
-  const backHref = court.backHref ?? "/";
+  const backHref = court.backHref ?? cityPage(venue?.city ?? defaultCity);
   const Surface = selectedVenue ? "article" : "main";
   const Heading = selectedVenue ? "h2" : "h1";
 
   const titleId = useId();
   const contentId = useId();
+  const dateLabelId = useId();
   const timeLabelId = useId();
   const [date, setDate] = useState(() => dates.find(({ day }) => day === court.initialDate)?.day ?? dates[0]?.day);
   const [time, setTime] = useState(() => times.find((slot) => slot === court.initialTime) ?? times[0]);
@@ -129,7 +130,8 @@ export function CourtBooking({ court, selectedVenue, onBack }: {
             }}
           />
           <div className="booking__content" id={contentId} ref={contentRef} inert={collapsed}>
-            <div className="booking__choices" role="group" aria-label="Дата">
+            <h2 className="booking__label" id={dateLabelId}>Дата</h2>
+            <div className="booking__choices" role="group" aria-labelledby={dateLabelId}>
               {dates.map(({ day, weekday }) => (
                 <button type="button" key={day} className="date"
                   aria-pressed={day === date} onClick={() => { setDate(day); setConfirmed(false); }}>
@@ -139,7 +141,7 @@ export function CourtBooking({ court, selectedVenue, onBack }: {
               ))}
             </div>
 
-            <h2 id={timeLabelId}>Время</h2>
+            <h2 className="booking__label" id={timeLabelId}>Время</h2>
             <div className="booking__choices" role="group" aria-labelledby={timeLabelId}>
               {times.map((slot) => (
                 <button type="button" key={slot} className="time"

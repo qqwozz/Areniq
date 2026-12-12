@@ -1,5 +1,5 @@
 :root {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif;
   color: #fff7ec;
   background: #211610;
   font-synthesis: none;
@@ -43,14 +43,25 @@ button:focus-visible, a:focus-visible {
 .court__header {
   position: absolute;
   inset: 0 0 auto;
+  isolation: isolate;
   padding: 2cqw 4.5cqw 0;
+}
+
+.court__header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -4cqw -32px;
+  background: linear-gradient(180deg, #180f0ba6, #180f0b52 65%, transparent);
+  pointer-events: none;
 }
 
 .icon-button {
   display: grid;
   place-items: center;
-  width: 10cqw;
-  height: 10cqw;
+  flex: none;
+  width: max(44px, 10cqw);
+  height: max(44px, 10cqw);
   border: 1px solid #fff3e44d;
   border-radius: 50%;
   color: #fff8f1;
@@ -62,16 +73,18 @@ button:focus-visible, a:focus-visible {
 .icon-button svg { width: 6cqw; height: 6cqw; }
 
 .court__heading :is(h1, h2) {
-  margin: calc(4cqw + 60px) 0 0 1.6cqw;
-  font-size: 8.5cqw;
-  line-height: 1.2;
+  margin: clamp(36px, 16cqw, 72px) 0 0;
+  font-size: clamp(22px, 8cqw, 36px);
+  line-height: 1.1;
   letter-spacing: -0.035em;
-  text-shadow: 0 2px 6px #2b11075c;
+  text-wrap: balance;
+  text-shadow: 0 2px 12px #211610b3;
 }
 
 .court__heading p {
-  margin: .45rem 0 0 1.6cqw;
-  font-size: clamp(13px, 3.8cqw, 18px);
+  margin: .55rem 0 0;
+  font-size: clamp(13px, 3.6cqw, 17px);
+  line-height: 1.45;
   text-shadow: 0 2px 6px #211610;
 }
 
@@ -132,33 +145,34 @@ button:focus-visible, a:focus-visible {
   align-content: center;
   justify-items: center;
   gap: 0.65cqw;
-  height: 18cqw;
+  min-height: max(48px, 15.5cqw);
   padding: 0;
   border-radius: 4.1cqw;
   color: #492515;
   background: #fce9d2;
-  font-size: 4.15cqw;
+  font-size: 3.9cqw;
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
 }
 
 .date[aria-pressed="true"] {
-  background: #ff9705;
+  background: #a63e12;
   color: #fff8ed;
-  box-shadow: 0 0.8cqw 2cqw #ef8f2533;
 }
-.date small { font-size: 2.95cqw; font-weight: 450; }
+.date small { font-size: 3.1cqw; font-weight: 500; }
 
-h2 {
-  margin: 3.8cqw 0.6cqw 2.4cqw;
-  font-size: 3.75cqw;
+.booking__label {
+  margin: 0 0 1.8cqw;
+  font-size: max(13px, 3.6cqw);
   line-height: 1.2;
-  font-weight: 600;
+  font-weight: 700;
 }
+
+.booking__choices + .booking__label { margin-top: 3.4cqw; }
 
 .time {
-  height: 11cqw;
+  min-height: max(44px, 11cqw);
   padding: 0;
   border-radius: 999px;
   background: #fce9d3;
@@ -167,8 +181,13 @@ h2 {
 }
 
 .time[aria-pressed="true"] {
-  background: linear-gradient(#bd4d14, #af400e);
+  background: #a63e12;
   color: #fff7ed;
+}
+
+.booking :is(.date, .time, .booking__submit):focus-visible {
+  outline-color: #492515;
+  outline-offset: 2px;
 }
 
 .booking__submit {
@@ -176,9 +195,9 @@ h2 {
   align-items: center;
   justify-content: center;
   gap: 2.4cqw;
-  width: calc(100% - 1.3cqw);
-  min-height: 15.8cqw;
-  margin: 5cqw auto 0;
+  width: 100%;
+  min-height: max(48px, 13.5cqw);
+  margin: 4cqw auto 0;
   border-radius: 999px;
   background: linear-gradient(105deg, #472210, #502715);
   box-shadow: 0 0.7cqw 1.8cqw #67371626;
@@ -194,7 +213,34 @@ h2 {
   margin: 1.5cqw 0 0;
   min-height: 1em;
   text-align: center;
-  font-size: 2.7cqw;
+  font-size: max(11px, 2.7cqw);
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen {
+    container-type: normal;
+    max-width: none;
+    align-items: flex-end;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+
+  .court__header {
+    inset-inline-end: 54%;
+    padding: 14px max(16px, env(safe-area-inset-left)) 0;
+  }
+
+  .court__header::before { mask-image: linear-gradient(to right, #000 65%, transparent); }
+  .court__heading :is(h1, h2) { margin-top: 20px; font-size: clamp(22px, 4vw, 34px); }
+  .court__heading p { font-size: 14px; }
+  .icon-button { width: 44px; height: 44px; }
+  .icon-button svg { width: 22px; height: 22px; }
+
+  .booking {
+    container-type: inline-size;
+    width: min(52%, 340px);
+    margin-inline: 0;
+    border-radius: 24px 24px 0 0;
+  }
 }
 
 @media (min-width: 1000px) and (min-aspect-ratio: 4/3) {
@@ -215,7 +261,7 @@ h2 {
   .icon-button { width: 48px; height: 48px; }
   .icon-button svg { width: 26px; height: 26px; }
 
-  .court__heading p { margin-left: 0; }
+  .court__header::before { inset-inline: 0; }
 
   .court__header :is(h1, h2) {
     margin: 0;

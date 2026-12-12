@@ -1,15 +1,15 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CityPicker } from "./CityPicker";
 import { CourtMap } from "./CourtMap";
 import type { CourtMapHandle } from "./CourtMap";
 import { CourtScene } from "./CourtScene";
 import type { CourtPreview } from "./CourtScene";
 import { sports } from "./courts";
-import { city, districts, venuePage, venues } from "./venues";
-import type { District, Sport, Venue } from "./venues";
+import { cities, cityPage, districts, readCity, venuePage, venues } from "./venues";
+import type { CityId, District, Sport, Venue } from "./venues";
 import { Icon } from "./icons";
 
 const sportOptions = Object.keys(sports) as Sport[];
-const districtOptions = Object.keys(districts) as District[];
 
 function CourtCard({ court, saved, onToggle }: { court: Venue; saved: boolean; onToggle: () => void }) {
   const sport = sports[court.sport];
@@ -35,8 +35,15 @@ function App() {
   const handleCourtReady = useCallback((preview: CourtPreview | null) => {
     setScene((current) => preview ? { preview, closing: false } : current && { ...current, closing: true });
   }, []);
-  const clearScene = useCallback(() => setScene(null), []);
+  const clearScene = useCallback(() => {
+    mapActions.current?.finishClose();
+    setScene(null);
+  }, []);
 
+  const [cityId, setCityId] = useState(() => readCity(new URLSearchParams(location.search).get("city")));
+  const city = cities[cityId];
+  const cityVenues = useMemo(() => venues.filter((venue) => venue.city === cityId), [cityId]);
+  const districtOptions = [...new Set(cityVenues.map((venue) => venue.district))];
   const [district, setDistrict] = useState<District | "all">("all");
   const [sport, setSport] = useState<Sport | "all">("all");
   const [query, setQuery] = useState("");
@@ -49,6 +56,10 @@ function App() {
     } catch { return []; }
   });
 
+  useEffect(() => {
+    document.title = `Areniq — ${city.name}`;
+  }, [city]);
+
   function toggleFavorite(court: Venue) {
     const key = court.id;
     const next = favorites.includes(key) ? favorites.filter((item) => item !== key) : [...favorites, key];
@@ -57,23 +68,24 @@ function App() {
   }
 
   const favoriteFilter = view === "favorites" ? favorites : null;
+  const isListView = view === "list" || view === "favorites";
   const courts = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("ru");
-    return venues.filter((court) =>
+    return cityVenues.filter((court) =>
       (!favoriteFilter || favoriteFilter.includes(court.id)) &&
       (district === "all" || court.district === district) &&
       (sport === "all" || court.sport === sport) &&
       `${court.name} ${court.address} ${districts[court.district]} ${city.name} ${sports[court.sport].label}`.toLocaleLowerCase("ru").includes(term),
     );
-  }, [district, sport, query, favoriteFilter]);
+  }, [city.name, cityVenues, district, sport, query, favoriteFilter]);
 
   const search = (mobile = false) => (
-    <label className="search">
+    <div className="search">
       <Icon name="search" />
       <input type="search" placeholder="Название, адрес или район" aria-label="Поиск площадок"
         autoFocus={mobile} value={query} onChange={(event) => setQuery(event.target.value)} />
       {query && <button type="button" aria-label="Очистить поиск" onClick={() => setQuery("")}><Icon name="close" /></button>}
-    </label>
+    </div>
   );
 
   const filters = (mobile = false) => (
@@ -81,7 +93,7 @@ function App() {
       {(["all", ...sportOptions] as const).map((option) => (
         <button type="button" key={option} aria-pressed={sport === option}
           onClick={() => { setSport(option); if (mobile) setMobileMenu(null); }}>
-          {option === "all" ? <Icon name="map" /> : <span aria-hidden="true">{sports[option].symbol}</span>}
+          {option === "all" ? <Icon name="map" /> : <span className="sport-emoji" aria-hidden="true">{sports[option].symbol}</span>}
           {option === "all" ? "Все площадки" : sports[option].label}
         </button>
       ))}
@@ -91,37 +103,54 @@ function App() {
   function show(next: typeof view) {
     setMobileMenu(null);
     setView(next);
-    if (next !== "favorites") window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }
+
+  function resetFilters() {
+    setDistrict("all");
+    setSport("all");
+    setQuery("");
+  }
+
+  function changeCity(next: CityId) {
+    if (next === cityId) return;
+    setCityId(next);
+    resetFilters();
+    setMobileMenu(null);
+    history.replaceState(history.state, "", cityPage(next));
+    window.scrollTo(0, 0);
   }
 
   return (
     <>
       <header className="site-header">
         <div className="site-header__inner">
-          <a className="brand" href="/" aria-label="Areniq — главная"><span><Icon name="logo" /></span>Areniq</a>
-          <div className="city-switcher" role="group" aria-label="Районы Ярославля">
-            <button type="button" className="city" aria-pressed={district === "all"} onClick={() => setDistrict("all")}>
-              <Icon name="location" />{city.name}
-            </button>
-            {districtOptions.map((option) => (
-              <button type="button" key={option} className="city"
-                aria-pressed={district === option} onClick={() => setDistrict(option)}>{districts[option]}</button>
-            ))}
+          <a className="brand" href={cityPage(cityId)} aria-label="Areniq — главная"><span><Icon name="logo" /></span>Areniq</a>
+          <div className="location-tools">
+            <CityPicker value={cityId} onChange={changeCity} />
+            <div className="district-switcher" key={cityId} role="group" aria-label={`Районы · ${city.name}`}>
+              <button type="button" className="city" aria-pressed={district === "all"} onClick={() => setDistrict("all")}>Все районы</button>
+              {districtOptions.map((option) => (
+                <button type="button" key={option} className="city"
+                  aria-pressed={district === option} onClick={() => setDistrict(option)}>{districts[option]}</button>
+              ))}
+            </div>
           </div>
         </div>
       </header>
       <main className="page-shell" data-view={view}>
         <div className="intro">
           <div>
-            <h1>Площадки Ярославля</h1>
+            <h1>{city.heading}</h1>
             <p>Выберите площадку на карте или в списке.</p>
           </div>
           {search()}
         </div>
         <div className="desktop-filters">{filters()}</div>
+        {isListView && <div className="list-tools">{search()}{filters()}</div>}
 
         <div className="explore">
-          <CourtMap ref={mapActions} courts={courts} onCourtReady={handleCourtReady}>
+          <CourtMap ref={mapActions} cityName={city.name} cityVenues={cityVenues} courts={courts} onCourtReady={handleCourtReady}>
             <div className="mobile-map-tools">
               <div className="mobile-map-tools__bar">
                 <button className="map-filter" type="button" aria-expanded={mobileMenu === "sports"}
@@ -136,6 +165,12 @@ function App() {
               {mobileMenu === "sports" && filters(true)}
               {mobileMenu === "search" && search(true)}
             </div>
+            {view === "map" && courts.length === 0 && (
+              <div className="map-empty empty">
+                <p role="status">Площадки не найдены</p>
+                <button type="button" onClick={resetFilters}>Сбросить фильтры</button>
+              </div>
+            )}
           </CourtMap>
           <section className="court-list" aria-labelledby="court-list-title">
             <div className="court-list__header">
@@ -143,10 +178,8 @@ function App() {
                 <h2 id="court-list-title">{view === "favorites" ? "Избранное" : view === "list" ? "Все площадки" : "Рекомендации"}</h2>
                 <p>Демонстрационное бронирование</p>
               </div>
-              {view === "home" && <button className="court-list__all" type="button" onClick={() => {
-                setDistrict("all");
-                setSport("all");
-                setQuery("");
+              {view === "home" && <button className="court-list__all" type="button" aria-label="Открыть все площадки" onClick={() => {
+                resetFilters();
                 show("list");
               }}>Все <Icon name="arrow" /></button>}
               <span className="court-list__count" aria-live="polite" aria-label={`Найдено площадок: ${courts.length}`}>{courts.length}</span>
@@ -156,8 +189,14 @@ function App() {
                 saved={favorites.includes(court.id)} onToggle={() => toggleFavorite(court)} />)}</ul>
             ) : (
               <div className="empty">
-                <p>{view === "favorites" ? "Нет избранных площадок по выбранным фильтрам" : "Площадки не найдены"}</p>
-                {view !== "favorites" && <button type="button" onClick={() => { setDistrict("all"); setSport("all"); setQuery(""); }}>Сбросить фильтры</button>}
+                {view === "favorites" && !cityVenues.some((court) => favorites.includes(court.id)) ? (
+                  <p>В этом городе пока нет избранных площадок</p>
+                ) : (
+                  <>
+                    <p>Площадки не найдены</p>
+                    <button type="button" onClick={resetFilters}>Сбросить фильтры</button>
+                  </>
+                )}
               </div>
             )}
           </section>

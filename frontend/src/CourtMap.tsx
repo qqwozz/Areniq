@@ -1,39 +1,43 @@
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { divIcon, featureGroup, imageOverlay, latLngBounds, map, marker, tileLayer } from "leaflet";
-import type { FeatureGroup, ImageOverlay, Map as LeafletMap } from "leaflet";
+import type { FeatureGroup, ImageOverlay, LatLngBounds, Map as LeafletMap } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { courtTemplates, sports } from "./courts";
 import { widePhotoMedia } from "./CourtPhoto";
 import { courtDiagram } from "./court-diagrams";
-import { city, venues } from "./venues";
 import type { Venue } from "./venues";
 import { Icon } from "./icons";
 import type { CourtPreview } from "./CourtScene";
 
-const allBounds = latLngBounds(venues.map(({ coordinates }) => coordinates));
 const frame = {
   paddingTopLeft: [40, 105] as [number, number],
   paddingBottomRight: [76, 80] as [number, number],
   maxZoom: 14.3,
 };
 const tileUrl = import.meta.env.VITE_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const cameraDuration = 1.2;
+const cameraDuration = .68;
+const returnDuration = .52;
 const closeBelowZoom = 16.75;
-const diagramFade = 420;
+const diagramFade = 180;
 const metersPerDegree = 111320;
+
+function fitCourts(instance: LeafletMap, pins: FeatureGroup | null, cityBounds: LatLngBounds, animate = false) {
+  const bounds = pins?.getBounds();
+  instance.fitBounds(bounds?.isValid() ? bounds : cityBounds, { ...frame, animate });
+}
 
 type Selection = {
   layer: ImageOverlay;
   pin?: HTMLElement;
-  revealTimer: ReturnType<typeof setTimeout>;
-  cameraTimer: ReturnType<typeof setTimeout>;
-  previewTimer: ReturnType<typeof setTimeout>;
-  settled: boolean;
+  stopFlight: () => void;
+  opened: boolean;
+  closing: boolean;
 };
 
 function createCourtMarker(court: Venue, openCourt: (element?: HTMLElement) => void) {
   const symbol = document.createElement("span");
+  symbol.className = "sport-emoji";
   symbol.textContent = sports[court.sport].symbol;
   symbol.setAttribute("aria-hidden", "true");
   const label = `Показать площадку: ${court.name}`;
@@ -62,9 +66,11 @@ function createCourtMarker(court: Venue, openCourt: (element?: HTMLElement) => v
     .on("click", activate);
 }
 
-export type CourtMapHandle = { close: () => void };
+export type CourtMapHandle = { close: () => void; finishClose: () => void };
 
-export function CourtMap({ courts, children, onCourtReady, ref }: {
+export function CourtMap({ cityName, cityVenues, courts, children, onCourtReady, ref }: {
+  cityName: string;
+  cityVenues: Venue[];
   courts: Venue[];
   children: ReactNode;
   onCourtReady: (preview: CourtPreview | null) => void;
@@ -74,11 +80,16 @@ export function CourtMap({ courts, children, onCourtReady, ref }: {
   const mapRef = useRef<LeafletMap | null>(null);
   const pinsRef = useRef<FeatureGroup | null>(null);
   const closeRef = useRef<(() => void) | null>(null);
+  const finishCloseRef = useRef<(() => void) | null>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const [tileError, setTileError] = useState(false);
   const [selected, setSelected] = useState<Venue | null>(null);
+  const cityBounds = useMemo(() => latLngBounds(cityVenues.map(({ coordinates }) => coordinates)), [cityVenues]);
 
-  useImperativeHandle(ref, () => ({ close: () => closeRef.current?.() }), []);
+  useImperativeHandle(ref, () => ({
+    close: () => closeRef.current?.(),
+    finishClose: () => finishCloseRef.current?.(),
+  }), []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -101,7 +112,15 @@ export function CourtMap({ courts, children, onCourtReady, ref }: {
       .on("tileload", () => setTileError(false))
       .addTo(instance);
 
-    const observer = new ResizeObserver(() => instance.invalidateSize({ pan: false }));
+    let hadSize = container.clientWidth > 0 && container.clientHeight > 0;
+    const observer = new ResizeObserver(() => {
+      const hasSize = container.clientWidth > 0 && container.clientHeight > 0;
+      if (hasSize) {
+        instance.invalidateSize({ pan: false });
+        if (!hadSize) fitCourts(instance, pinsRef.current, cityBounds);
+      }
+      hadSize = hasSize;
+    });
     observer.observe(container);
 
     return () => {
@@ -110,7 +129,7 @@ export function CourtMap({ courts, children, onCourtReady, ref }: {
       mapRef.current = null;
       pinsRef.current = null;
     };
-  }, []);
+  }, [cityBounds]);
 
   useEffect(() => {
     const instance = mapRef.current;
@@ -123,9 +142,7 @@ export function CourtMap({ courts, children, onCourtReady, ref }: {
     let overview: { center: ReturnType<LeafletMap["getCenter"]>; zoom: number } | undefined;
 
     function retire(selection: Selection, animate = true) {
-      clearTimeout(selection.revealTimer);
-      clearTimeout(selection.cameraTimer);
-      clearTimeout(selection.previewTimer);
+      selection.stopFlight();
       selection.pin?.classList.remove("court-pin--hidden");
       if (selection.pin) selection.pin.tabIndex = 0;
       if (!animate || reducedMotion.matches) {
@@ -139,25 +156,37 @@ export function CourtMap({ courts, children, onCourtReady, ref }: {
       }, diagramFade));
     }
 
-    function close(restoreView: boolean) {
+    function finishClose(restoreView: boolean) {
       if (!active) return;
       const selection = active;
       const view = overview;
       const returnFocus = document.activeElement === backRef.current;
       active = undefined;
       overview = undefined;
+      finishCloseRef.current = null;
       retire(selection);
       setSelected(null);
-      onCourtReady(null);
+      if (!selection.opened) instance?.stop();
       if (restoreView && view) {
         if (reducedMotion.matches) instance?.setView(view.center, view.zoom, { animate: false });
-        else instance?.flyTo(view.center, view.zoom, { duration: cameraDuration });
+        else instance?.flyTo(view.center, view.zoom, { duration: returnDuration });
       }
       if (returnFocus) selection.pin?.focus({ preventScroll: true });
     }
 
+    function close(restoreView: boolean) {
+      if (!active || active.closing) return;
+      if (!active.opened) {
+        finishClose(restoreView);
+        return;
+      }
+      active.closing = true;
+      finishCloseRef.current = () => finishClose(restoreView);
+      onCourtReady(null);
+    }
+
     function closeIfZoomedOut() {
-      if (active?.settled && instance && instance.getZoom() < closeBelowZoom) close(false);
+      if (active?.opened && instance && instance.getZoom() < closeBelowZoom) close(false);
     }
 
     function onEscape(event: KeyboardEvent) {
@@ -177,11 +206,15 @@ export function CourtMap({ courts, children, onCourtReady, ref }: {
       const bounds = latLngBounds([lat - halfHeight, lng - halfWidth], [lat + halfHeight, lng + halfWidth]);
 
       pins.addLayer(createCourtMarker(court, (pin) => {
-        if (active && active.pin === pin) return;
+        if (active && (active.pin === pin || active.closing)) return;
         const fromKeyboard = document.activeElement === pin;
         overview ??= { center: instance.getCenter(), zoom: instance.getZoom() };
         if (active) retire(active);
-        onCourtReady(null);
+        instance.stop();
+
+        const { desktopImage, mobileImage } = courtTemplates[court.sport];
+        const photo = new Image();
+        photo.src = window.matchMedia(widePhotoMedia).matches ? desktopImage : mobileImage;
 
         const layer = imageOverlay(diagram.src, bounds, {
           className: "court-diagram",
@@ -189,45 +222,62 @@ export function CourtMap({ courts, children, onCourtReady, ref }: {
           alt: `Схема: ${court.name}`,
         }).addTo(instance);
         const zoom = Math.max(17.75, instance.getZoom());
-        const duration = reducedMotion.matches ? 0 : cameraDuration;
-        let previewShown = false;
-        const showPreview = () => {
-          if (active !== selection || previewShown || instance.getZoom() < closeBelowZoom) return;
-          previewShown = true;
-          const mapRect = instance.getContainer().getBoundingClientRect();
-          const point = instance.latLngToContainerPoint(court.coordinates);
-          onCourtReady({ venue: court, x: mapRect.left + point.x, y: mapRect.top + point.y });
+        const duration = reducedMotion.matches ? 0 : instance.getZoom() >= zoom ? .34 : cameraDuration;
+        const revealDiagram = () => {
+          if (active !== selection) return;
+          layer.setOpacity(1);
+          pin?.classList.add("court-pin--hidden");
+          if (pin) pin.tabIndex = -1;
+          if (fromKeyboard) backRef.current?.focus({ preventScroll: true });
         };
+        const showPreview = () => {
+          if (active !== selection || selection.opened) return;
+          const point = instance.latLngToContainerPoint(court.coordinates);
+          if (instance.getZoom() < zoom || point.distanceTo(instance.getSize().divideBy(2)) > 3) return;
+
+          selection.opened = true;
+          selection.stopFlight();
+          revealDiagram();
+          const mapRect = instance.getContainer().getBoundingClientRect();
+          const rect = layer.getElement()?.getBoundingClientRect();
+          onCourtReady({
+            venue: court,
+            x: rect?.width ? rect.left + rect.width / 2 : mapRect.left + point.x,
+            y: rect?.height ? rect.top + rect.height / 2 : mapRect.top + point.y,
+            width: rect?.width || 48,
+            height: rect?.height || 48,
+            trigger: pin,
+          });
+        };
+        const revealTimer = setTimeout(revealDiagram, duration * 1000 * .4);
+        const flightDeadline = setTimeout(() => {
+          if (active !== selection || selection.opened) return;
+          showPreview();
+          if (!selection.opened) close(false);
+        }, duration * 1000 + 220);
         const selection: Selection = {
           layer,
           pin,
-          settled: false,
-          revealTimer: setTimeout(() => {
-            if (active !== selection) return;
-            const { desktopImage, mobileImage } = courtTemplates[court.sport];
-            const photo = new Image();
-            photo.src = window.matchMedia(widePhotoMedia).matches ? desktopImage : mobileImage;
-            layer.setOpacity(1);
-            pin?.classList.add("court-pin--hidden");
-            if (pin) pin.tabIndex = -1;
-            if (fromKeyboard) backRef.current?.focus({ preventScroll: true });
-          }, duration * 1000 * .42),
-          cameraTimer: setTimeout(() => {
-            if (active !== selection) return;
-            selection.settled = true;
-            if (instance.getZoom() < closeBelowZoom) close(false);
-            else showPreview();
-          }, duration * 1000 + 100),
-          previewTimer: setTimeout(showPreview, duration * 1000 * .86),
+          opened: false,
+          closing: false,
+          stopFlight: () => {
+            clearTimeout(revealTimer);
+            clearTimeout(flightDeadline);
+            instance.off("moveend", showPreview);
+          },
         };
         active = selection;
         setSelected(court);
+        instance.on("moveend", showPreview);
         if (duration) instance.flyTo(court.coordinates, zoom, { duration });
-        else instance.setView(court.coordinates, zoom, { animate: false });
+        else {
+          instance.setView(court.coordinates, zoom, { animate: false });
+          showPreview();
+        }
       }));
     }
-    const bounds = pins.getBounds();
-    instance.fitBounds(bounds.isValid() ? bounds : allBounds, { ...frame, animate: false });
+    const container = instance.getContainer();
+    if (container.clientWidth > 0 && container.clientHeight > 0) fitCourts(instance, pins, cityBounds);
     instance.on("zoomend", closeIfZoomedOut);
     document.addEventListener("keydown", onEscape);
 
@@ -240,15 +290,17 @@ export function CourtMap({ courts, children, onCourtReady, ref }: {
         layer.remove();
       }
       closeRef.current = null;
+      finishCloseRef.current = null;
       setSelected(null);
       onCourtReady(null);
     };
-  }, [courts, onCourtReady]);
+  }, [cityBounds, courts, onCourtReady]);
 
   return (
-    <section id="map" className="map-panel" aria-label={`Карта спортивных площадок · ${city.name}`}>
-      <div className="court-map" ref={containerRef} />
-      <div className="map-badge"><Icon name="map" /> {city.name}</div>
+    <section id="map" className="map-panel" style={{ position: "relative" }} aria-label={`Карта спортивных площадок · ${cityName}`}>
+      {/* Leaflet needs a positioned container even before the stylesheet loads. */}
+      <div className="court-map" ref={containerRef} style={{ position: "absolute", inset: 0 }} />
+      <div className="map-badge"><Icon name="map" /> {cityName}</div>
       {children}
       {tileError && <p className="map-feedback" role="status">Карта улиц пока недоступна. Метки и карточки работают.</p>}
       {selected && (
@@ -271,8 +323,8 @@ export function CourtMap({ courts, children, onCourtReady, ref }: {
               closeRef.current?.();
               return;
             }
-            const bounds = pinsRef.current?.getBounds();
-            mapRef.current?.fitBounds(bounds?.isValid() ? bounds : allBounds, frame);
+            const instance = mapRef.current;
+            if (instance) fitCourts(instance, pinsRef.current, cityBounds, true);
           }}><Icon name="reset" /></button>
       </div>
     </section>
