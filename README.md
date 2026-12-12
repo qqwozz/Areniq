@@ -183,7 +183,7 @@ docker compose up -d --wait
 | Метод | Путь | Результат |
 | --- | --- | --- |
 | GET | `/api/health` | `200 OK`, статус API |
-| POST | `/api/users` | `201 Created`, профиль с ID. Повторный ник без учёта регистра возвращает `409 nick_taken` |
+| POST | `/api/users` | `201 Created`, профиль с ID и ролью `user`. Повторный ник без учёта регистра возвращает `409 nick_taken` |
 | POST | `/api/courts` | `201 Created`, площадка с адресом, графиком, фото и ценой |
 | POST | `/api/court-owners` | `201 Created`, привязка существующего пользователя к площадке. Повторное назначение возвращает `409 court_already_has_owner` |
 | POST | `/api/bookings` | `201 Created`, бронь с пользователем, временем и зафиксированной ценой. Занятый слот возвращает `409 slot_taken` |

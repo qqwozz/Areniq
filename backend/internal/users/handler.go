@@ -35,14 +35,15 @@ func Register(mux *http.ServeMux, db *sql.DB) {
 		ctx, cancel := httpapi.DBContext(r)
 		defer cancel()
 		result := struct {
-			ID int64 `json:"id"`
+			ID   int64  `json:"id"`
+			Role string `json:"role"`
 			profile
 		}{profile: input}
 		err := db.QueryRowContext(ctx, `
 			INSERT INTO users (name, nick, primary_sport)
 			VALUES ($1, $2, NULLIF($3, ''))
-			RETURNING id
-		`, input.Name, input.Nick, input.PrimarySport).Scan(&result.ID)
+			RETURNING id, role
+		`, input.Name, input.Nick, input.PrimarySport).Scan(&result.ID, &result.Role)
 		if httpapi.IsConstraint(err, "23505", "users_nick_unique") {
 			httpapi.Error(w, http.StatusConflict, "nick_taken")
 			return

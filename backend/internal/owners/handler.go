@@ -32,9 +32,17 @@ func Register(mux *http.ServeMux, db *sql.DB) {
 			CreatedAt time.Time `json:"createdAt"`
 		}{assignment: input}
 		err := db.QueryRowContext(ctx, `
-			INSERT INTO court_owners (court_id, user_id)
-			VALUES ($1, $2)
-			RETURNING created_at
+			WITH assignment AS (
+				INSERT INTO court_owners (court_id, user_id)
+				VALUES ($1, $2)
+				RETURNING user_id, created_at
+			), promote_owner AS (
+				UPDATE users
+				SET role = 'court_owner'
+				FROM assignment
+				WHERE users.id = assignment.user_id AND users.role = 'user'
+			)
+			SELECT created_at FROM assignment
 		`, input.CourtID, input.UserID).Scan(&result.CreatedAt)
 		switch {
 		case httpapi.IsConstraint(err, "23503", "court_owners_court_id_fkey"):
