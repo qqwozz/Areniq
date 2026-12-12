@@ -157,8 +157,7 @@ func listSlots(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			FROM bookings
 			WHERE court_id = $1
 			AND status = 'confirmed'
-			AND starts_at < $3
-			AND ends_at > $2
+			AND tstzrange(starts_at, ends_at, '[)') && tstzrange($2, $3, '[)')
 		`, courtID, slots[0].Start, slots[len(slots)-1].End)
 		if err != nil {
 			httpapi.DatabaseError(w, err)

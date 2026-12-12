@@ -3,6 +3,7 @@ package courts
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"time"
 	_ "time/tzdata"
@@ -67,33 +68,37 @@ func (hours OpeningHours) ContainsSlot(zone string, duration int, start, end tim
 	if err != nil {
 		return false, fmt.Errorf("load court timezone: %w", err)
 	}
+	return hours.containsSlot(location, duration, start, end), nil
+}
+
+func (hours OpeningHours) containsSlot(location *time.Location, duration int, start, end time.Time) bool {
 	if duration < 1 || duration > 1440 || end.Sub(start) != time.Duration(duration)*time.Minute {
-		return false, nil
+		return false
 	}
 	localStart, localEnd := start.In(location), end.In(location)
 	if localStart.Second() != 0 || localStart.Nanosecond() != 0 {
-		return false, nil
+		return false
 	}
 	startMinute := localStart.Hour()*60 + localStart.Minute()
 	endMinute := localEnd.Hour()*60 + localEnd.Minute()
 	if localStart.Year() != localEnd.Year() || localStart.YearDay() != localEnd.YearDay() {
 		nextDay := localStart.AddDate(0, 0, 1)
 		if endMinute != 0 || localEnd.Year() != nextDay.Year() || localEnd.YearDay() != nextDay.YearDay() {
-			return false, nil
+			return false
 		}
 		endMinute = 1440
 	}
 	if endMinute-startMinute != duration || localEnd.Second() != 0 || localEnd.Nanosecond() != 0 {
-		return false, nil
+		return false
 	}
 	for _, interval := range hours[weekdays[localStart.Weekday()]] {
 		open, openOK := minuteOfDay(interval.Open, false)
 		close, closeOK := minuteOfDay(interval.Close, true)
 		if openOK && closeOK && startMinute >= open && endMinute <= close && (startMinute-open)%duration == 0 {
-			return true, nil
+			return true
 		}
 	}
-	return false, nil
+	return false
 }
 
 type slotMinutes struct {
@@ -101,9 +106,9 @@ type slotMinutes struct {
 	end   int
 }
 
-func splitInterval(Interval openingInterval, duration int) []slotMinutes {
-	open, openOK := minuteOfDay(Interval.Open, false)
-	close, closeOK := minuteOfDay(Interval.Close, true)
+func splitInterval(interval openingInterval, duration int) []slotMinutes {
+	open, openOK := minuteOfDay(interval.Open, false)
+	close, closeOK := minuteOfDay(interval.Close, true)
 
 	if !openOK || !closeOK || open >= close || duration < 1 || duration > 1440 {
 		return nil
@@ -131,32 +136,49 @@ func (hours OpeningHours) SlotsForDate(date, zone string, duration int) ([]Slot,
 		return nil, fmt.Errorf("load court timezone: %w", err)
 	}
 
-	day, err := time.ParseInLocation(time.DateOnly, date, location)
+	// Use a UTC clock for the civil date so nonexistent dates do not normalize.
+	day, err := time.Parse(time.DateOnly, date)
 	if err != nil {
 		return nil, fmt.Errorf("parse schedule date: %w", err)
 	}
 
 	weekday := weekdays[day.Weekday()]
 	slots := make([]Slot, 0)
+	offsets := offsetsNearDate(day, location)
 
 	for _, interval := range hours[weekday] {
 		for _, minutes := range splitInterval(interval, duration) {
-			start := time.Date(day.Year(), day.Month(), day.Day(), 0, minutes.start, 0, 0, location)
-			end := time.Date(day.Year(), day.Month(), day.Day(), 0, minutes.end, 0, 0, location)
-
-			if start.Hour()*60+start.Minute() != minutes.start {
-				continue
-			}
-
-			valid, err := hours.ContainsSlot(zone, duration, start, end)
-			if err != nil {
-				return nil, err
-			}
-			if valid {
-				slots = append(slots, Slot{Start: start, End: end})
+			for offset := range offsets {
+				start := day.Add(time.Duration(minutes.start)*time.Minute - time.Duration(offset)*time.Second).In(location)
+				if _, actualOffset := start.Zone(); actualOffset != offset {
+					continue
+				}
+				end := start.Add(time.Duration(duration) * time.Minute)
+				if hours.containsSlot(location, duration, start, end) {
+					slots = append(slots, Slot{Start: start, End: end})
+				}
 			}
 		}
 	}
+	sort.Slice(slots, func(i, j int) bool {
+		return slots[i].Start.Before(slots[j].Start)
+	})
 
 	return slots, nil
+}
+
+func offsetsNearDate(day time.Time, location *time.Location) map[int]struct{} {
+	offsets := make(map[int]struct{})
+	// Every instant on the civil day is within one day of that day's UTC bounds.
+	limit := day.Add(48 * time.Hour)
+	for instant := day.Add(-24 * time.Hour).In(location); instant.Before(limit); {
+		_, offset := instant.Zone()
+		offsets[offset] = struct{}{}
+		_, next := instant.ZoneBounds()
+		if next.IsZero() {
+			break
+		}
+		instant = next
+	}
+	return offsets
 }
