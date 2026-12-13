@@ -111,7 +111,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   background: var(--surface);
 }
 
-.search:focus-within { border-color: var(--accent); }
+.search:focus-within { outline: 2px solid #a84220; outline-offset: 2px; }
 .search > svg { color: var(--muted); }
 .search input {
   width: 100%;
@@ -591,7 +591,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     min-height: 44px;
   }
 
-  .page-shell { width: 100%; padding: 0 0 calc(82px + env(safe-area-inset-bottom)); }
+  .page-shell { width: 100%; padding: 0 0 calc(88px + env(safe-area-inset-bottom)); }
   .intro { display: block; margin: 0; }
   .intro h1 {
     position: absolute;
@@ -603,7 +603,7 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   .intro p, .intro .search, .desktop-filters { display: none; }
   .explore { display: block; }
   .map-panel {
-    min-height: clamp(370px, 61svh, 660px);
+    min-height: clamp(340px, 58svh, 660px);
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -652,7 +652,23 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     font-weight: 800;
   }
   .map-filter svg:last-child { width: 16px; height: 16px; }
+  .map-filter:active, .map-search:active { background: var(--accent-soft); }
   .map-search { width: 44px; padding: 0; }
+  .map-search[data-filtered="true"] {
+    width: auto;
+    min-width: 44px;
+    max-width: 52%;
+    padding-inline: 12px;
+    background: var(--accent-soft);
+    color: #923a19;
+  }
+  .map-search > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 650;
+  }
   .mobile-map-tools .search {
     margin-top: 9px;
     width: 100%;
@@ -737,9 +753,9 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     box-shadow: 0 4px 12px #2e232111;
   }
   .court-card img { height: 96px; border-radius: 14px 14px 9px 9px; }
-  .court-card__details { flex: 1; padding: 0 8px 8px; }
+  .court-card__details { flex: 1; padding: 0 8px 9px; }
   .court-card__details strong { font-size: 12px; line-height: 1.3; }
-  .court-card__sport { display: none; }
+  .court-card__sport { letter-spacing: normal; text-transform: none; font-size: .6875rem; }
   .court-favorite {
     top: 4px;
     bottom: auto;
@@ -753,36 +769,45 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
   .court-favorite[aria-pressed="true"] { color: #ffcbac; }
 
   .mobile-nav {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     position: fixed;
     z-index: 600;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    justify-content: space-evenly;
-    gap: 8px;
-    padding: 7px 14px calc(7px + env(safe-area-inset-bottom));
-    border-top: 1px solid #eee9e8;
-    background: #fffdfbf5;
-    backdrop-filter: blur(14px);
+    inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    max-width: 440px;
+    margin-inline: auto;
+    gap: 4px;
+    padding: 5px;
+    border: 1px solid #fffaf5;
+    border-radius: 24px;
+    background: #fffdfaee;
+    box-shadow: 0 4px 24px #34291e24, inset 0 0 0 1px #e8dfd55c;
+    backdrop-filter: blur(20px) saturate(135%);
   }
   .mobile-nav button {
     display: grid;
     justify-items: center;
     align-content: center;
     gap: 3px;
-    min-width: 75px;
+    min-width: 0;
     min-height: 48px;
     padding: 4px 7px;
     border: 0;
-    border-radius: 14px;
+    border-radius: 19px;
     background: transparent;
     color: #595752;
-    font-size: 10px;
-    font-weight: 800;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
-  .mobile-nav button[aria-pressed="true"] { background: var(--accent-soft); color: #a74b29; }
-  .page-shell[data-view="map"] .map-panel { min-height: calc(100svh - 126px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .mobile-nav button[aria-current="page"] { background: var(--accent-soft); color: #923a19; font-weight: 700; }
+  .mobile-nav button:active { background: #f0e2d6; }
+  .mobile-nav button:focus-visible { outline-offset: -2px; }
+  .page-shell[data-view="map"] .map-panel {
+    min-height: max(260px, calc(100svh - 152px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  }
   .page-shell[data-view="map"] .court-list { display: none; }
   .map-empty {
     position: absolute;
@@ -820,6 +845,10 @@ svg { inline-size: 20px; block-size: 20px; flex: none; }
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .mobile-nav { background: var(--surface); backdrop-filter: none; border-color: #b7a89b; }
 }
 
 @media (prefers-reduced-motion: reduce) {

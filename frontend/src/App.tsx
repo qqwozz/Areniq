@@ -31,6 +31,7 @@ function CourtCard({ court, saved, onToggle }: { court: Venue; saved: boolean; o
 
 function App() {
   const mapActions = useRef<CourtMapHandle>(null);
+  const listTitle = useRef<HTMLHeadingElement>(null);
   const [scene, setScene] = useState<{ preview: CourtPreview; closing: boolean } | null>(null);
   const handleCourtReady = useCallback((preview: CourtPreview | null) => {
     setScene((current) => preview ? { preview, closing: false } : current && { ...current, closing: true });
@@ -60,6 +61,10 @@ function App() {
     document.title = `Areniq — ${city.name}`;
   }, [city]);
 
+  useEffect(() => {
+    if (view === "list") listTitle.current?.focus({ preventScroll: true });
+  }, [view]);
+
   function toggleFavorite(court: Venue) {
     const key = court.id;
     const next = favorites.includes(key) ? favorites.filter((item) => item !== key) : [...favorites, key];
@@ -69,6 +74,7 @@ function App() {
 
   const favoriteFilter = view === "favorites" ? favorites : null;
   const isListView = view === "list" || view === "favorites";
+  const hiddenQuery = mobileMenu === "search" ? "" : query.trim();
   const courts = useMemo(() => {
     const term = query.trim().toLocaleLowerCase("ru");
     return cityVenues.filter((court) =>
@@ -84,7 +90,10 @@ function App() {
       <Icon name="search" />
       <input type="search" placeholder="Название, адрес или район" aria-label="Поиск площадок"
         autoFocus={mobile} value={query} onChange={(event) => setQuery(event.target.value)} />
-      {query && <button type="button" aria-label="Очистить поиск" onClick={() => setQuery("")}><Icon name="close" /></button>}
+      {query && <button type="button" aria-label="Очистить поиск" onClick={(event) => {
+        event.currentTarget.parentElement?.querySelector("input")?.focus({ preventScroll: true });
+        setQuery("");
+      }}><Icon name="close" /></button>}
     </div>
   );
 
@@ -157,9 +166,11 @@ function App() {
                   onClick={() => setMobileMenu(mobileMenu === "sports" ? null : "sports")}>
                   <Icon name="filter" />{sport === "all" ? "Площадки" : sports[sport].label}<Icon name="chevron" />
                 </button>
-                <button className="map-search" type="button" aria-label={mobileMenu === "search" ? "Закрыть поиск" : "Открыть поиск"}
+                <button className="map-search" type="button" data-filtered={Boolean(hiddenQuery) || undefined}
+                  aria-label={mobileMenu === "search" ? "Закрыть поиск" : hiddenQuery ? `Изменить поиск: ${hiddenQuery}` : "Открыть поиск"}
                   aria-expanded={mobileMenu === "search"} onClick={() => setMobileMenu(mobileMenu === "search" ? null : "search")}>
                   <Icon name={mobileMenu === "search" ? "close" : "search"} />
+                  {hiddenQuery && <span>{hiddenQuery}</span>}
                 </button>
               </div>
               {mobileMenu === "sports" && filters(true)}
@@ -175,13 +186,11 @@ function App() {
           <section className="court-list" aria-labelledby="court-list-title">
             <div className="court-list__header">
               <div>
-                <h2 id="court-list-title">{view === "favorites" ? "Избранное" : view === "list" ? "Все площадки" : "Рекомендации"}</h2>
+                <h2 id="court-list-title" ref={listTitle} tabIndex={-1}>{view === "favorites" ? "Избранное" : view === "list" ? "Площадки" : "Рекомендации"}</h2>
                 <p>Демонстрационное бронирование</p>
               </div>
-              {view === "home" && <button className="court-list__all" type="button" aria-label="Открыть все площадки" onClick={() => {
-                resetFilters();
-                show("list");
-              }}>Все <Icon name="arrow" /></button>}
+              {view === "home" && <button className="court-list__all" type="button" aria-label="Открыть список площадок"
+                onClick={() => show("list")}>Список <Icon name="arrow" /></button>}
               <span className="court-list__count" aria-live="polite" aria-label={`Найдено площадок: ${courts.length}`}>{courts.length}</span>
             </div>
             {courts.length ? (
@@ -203,9 +212,9 @@ function App() {
         </div>
       </main>
       <nav className="mobile-nav" aria-label="Навигация">
-        <button type="button" aria-pressed={view === "home" || view === "list"} onClick={() => show("home")}><Icon name="home" />Главная</button>
-        <button type="button" aria-pressed={view === "map"} onClick={() => show("map")}><Icon name="map" />Карта</button>
-        <button type="button" aria-pressed={view === "favorites"} onClick={() => show("favorites")}><Icon name="heart" />Избранное</button>
+        <button type="button" aria-current={view === "home" || view === "list" ? "page" : undefined} onClick={() => show("home")}><Icon name="home" />Главная</button>
+        <button type="button" aria-current={view === "map" ? "page" : undefined} onClick={() => show("map")}><Icon name="map" />Карта</button>
+        <button type="button" aria-current={view === "favorites" ? "page" : undefined} onClick={() => show("favorites")}><Icon name="heart" />Избранное</button>
       </nav>
       {scene && <CourtScene key={scene.preview.venue.id} preview={scene.preview} closing={scene.closing}
         onBack={() => mapActions.current?.close()} onClosed={clearScene} />}
